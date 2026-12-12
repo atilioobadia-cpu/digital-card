@@ -6,7 +6,7 @@
     <a class="btn btn-primary" href="<?= e(app_url('/')) ?>">Go to Staff Directory</a>
 </main>
 <footer class="site-footer">
-    <p>&copy; <?= date('Y') ?> Alpha Associates Tanzania Limited. Powered by Alpha Integrated Management System.</p>
+    <p>&copy; 2026 Powered by Alpha Integrated Management System.</p>
 </footer>
 </body>
 </html>
