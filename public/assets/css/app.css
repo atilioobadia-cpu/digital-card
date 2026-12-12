@@ -1389,3 +1389,18 @@ a {
         gap: 10px;
     }
 }
+
+.site-footer {
+    margin-top: 24px;
+    padding: 16px 12px 8px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.site-footer p {
+    margin: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}

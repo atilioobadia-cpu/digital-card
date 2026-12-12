@@ -41,5 +41,8 @@
     'baseUrl' => Aatl\Http::baseUrl(),
 ]) ?></script>
 <script type="module" src="<?= e(asset('js/home.js')) ?>"></script>
+<footer class="site-footer">
+    <p>&copy; <?= date('Y') ?> Alpha Associates Tanzania Limited. Powered by Alpha Integrated Management System.</p>
+</footer>
 </body>
 </html>

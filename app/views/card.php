@@ -15,5 +15,8 @@
 ]) ?></script>
 <script src="<?= e(asset('vendor/qrcode-generator.js')) ?>"></script>
 <script type="module" src="<?= e(asset('js/card-page.js')) ?>"></script>
+<footer class="site-footer">
+    <p>&copy; <?= date('Y') ?> Alpha Associates Tanzania Limited. Powered by Alpha Integrated Management System.</p>
+</footer>
 </body>
 </html>

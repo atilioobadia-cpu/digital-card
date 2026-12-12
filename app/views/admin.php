@@ -225,5 +225,8 @@
     'branchAddresses' => $branchAddresses,
 ]) ?></script>
 <script type="module" src="<?= e(asset('js/admin.js')) ?>"></script>
+<footer class="site-footer">
+    <p>&copy; <?= date('Y') ?> Alpha Associates Tanzania Limited. Powered by Alpha Integrated Management System.</p>
+</footer>
 </body>
 </html>
