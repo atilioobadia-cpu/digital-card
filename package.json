@@ -1,0 +1,18 @@
+{
+    "name": "aatl-business-card",
+    "version": "1.0.0",
+    "private": true,
+    "description": "AATL staff directory and digital business cards (PHP 8 + MySQL)",
+    "scripts": {
+        "test": "playwright test",
+        "test:headed": "playwright test --headed",
+        "test:report": "playwright show-report",
+        "serve": "php -S 127.0.0.1:8080 -t public public/router.php"
+    },
+    "devDependencies": {
+        "@playwright/test": "1.65.0",
+        "@types/pngjs": "^6.0.5",
+        "jsqr": "^1.4.0",
+        "pngjs": "^7.0.0"
+    }
+}

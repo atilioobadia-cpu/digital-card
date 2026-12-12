@@ -1,0 +1,4 @@
+name,title,branch,phone,whatsapp,email,linkedin,website,address
+Demo Jabari Mwakyusa,Relationship Manager,Mwanza,0712000114,0712000114,demo.jabari@example.com,,https://alphaassociates.co.tz,"Mwanza Branch, Mwanza, Tanzania"
+Demo Zawadi Mhando,Credit Analyst,Dar es Salaam,0712000115,,demo.zawadi@example.com,,https://alphaassociates.co.tz,"Dar es Salaam Branch, Dar es Salaam, Tanzania"
+Invalid Row Without Phone,Intern,Arusha,,,not-an-email,,,"Arusha Branch, Arusha, Tanzania"

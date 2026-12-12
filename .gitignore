@@ -1,0 +1,22 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Test and build artifacts
+test-results/
+playwright-report/
+screenshots/
+*.log
+
+# User uploads and runtime data
+data/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
