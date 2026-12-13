@@ -23,7 +23,7 @@ test.describe('responsive layout', () => {
     for (const viewport of VIEWPORTS) {
         test(`pages fit a ${viewport.width}x${viewport.height} screen`, async ({ page }) => {
             await page.setViewportSize(viewport);
-            for (const path of ['/', `/c/${DEMO_ABEL}`, '/secure']) {
+            for (const path of ['/', '/cards', `/c/${DEMO_ABEL}`, '/events', '/secure']) {
                 await overflowAt(page, path);
             }
         });

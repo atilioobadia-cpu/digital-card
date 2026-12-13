@@ -8,11 +8,17 @@
             <p class="login-sub">Sign in to manage staff business cards.</p>
             <form id="login-form" class="login-form" novalidate>
                 <div class="field">
-                    <label for="login-password">Password</label>
-                    <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+                    <label for="login-email">Admin email</label>
+                    <input id="login-email" name="email" type="email" value="<?= e($adminEmail ?? 'atilioobadia@gmail.com') ?>" autocomplete="email" required>
+                </div>
+                <button class="btn btn-primary btn-block" type="button" id="request-otp-button">Send code</button>
+                <div class="field" id="otp-field" hidden>
+                    <label for="login-code">One-time code</label>
+                    <input id="login-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
                     <p class="field-error" id="login-error" role="alert" hidden></p>
                 </div>
-                <button class="btn btn-primary btn-block" type="submit" id="login-submit">Sign in</button>
+                <button class="btn btn-primary btn-block" type="submit" id="verify-otp-button" hidden>Verify code</button>
+                <p class="search-status" id="login-status" role="status" aria-live="polite"></p>
             </form>
         </div>
     </main>
@@ -69,6 +75,110 @@
             </table>
         </div>
     </main>
+
+    <main class="admin-main">
+        <div class="admin-toolbar">
+            <h2 class="page-title" style="font-size:20px;margin:0;">Events</h2>
+            <div class="admin-toolbar-actions">
+                <button class="btn btn-primary" type="button" id="add-event-button">Add Event</button>
+            </div>
+        </div>
+        <p class="search-status" id="event-status" role="status" aria-live="polite"></p>
+        <div class="table-wrap">
+            <table class="staff-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Dates</th>
+                        <th scope="col">Venue</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Registrations</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="events-table-body"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <div class="modal" id="event-modal" hidden>
+        <div class="modal-backdrop" data-modal-close="event-modal"></div>
+        <div class="modal-panel modal-wide" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" tabindex="-1">
+            <div class="modal-head">
+                <h2 class="modal-title" id="event-modal-title">Add Event</h2>
+                <button class="icon-button" type="button" data-modal-close="event-modal" aria-label="Close">
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+                </button>
+            </div>
+            <form id="event-form" class="staff-form" novalidate>
+                <input type="hidden" id="event-id" name="id" value="">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="event-name">Event name <span class="required">*</span></label>
+                        <input id="event-name" name="name" type="text" maxlength="160" required>
+                        <p class="field-error" data-error-for="name" role="alert"></p>
+                    </div>
+                    <div class="field">
+                        <label for="event-status-select">Status</label>
+                        <select id="event-status-select" name="status">
+                            <option value="draft">Draft</option>
+                            <option value="published">Published</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="event-start">Start date <span class="required">*</span></label>
+                        <input id="event-start" name="start_date" type="date" required>
+                        <p class="field-error" data-error-for="start_date" role="alert"></p>
+                    </div>
+                    <div class="field">
+                        <label for="event-end">End date <span class="required">*</span></label>
+                        <input id="event-end" name="end_date" type="date" required>
+                        <p class="field-error" data-error-for="end_date" role="alert"></p>
+                    </div>
+                    <div class="field">
+                        <label for="event-venue">Venue</label>
+                        <input id="event-venue" name="venue" type="text" maxlength="255">
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="event-description">Description</label>
+                    <textarea id="event-description" name="description" rows="3" maxlength="2000"></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-outline" type="button" data-modal-close="event-modal">Cancel</button>
+                    <button class="btn btn-primary" type="button" id="event-save-button">Save Event</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="event-registrations-modal" hidden>
+        <div class="modal-backdrop" data-modal-close="event-registrations-modal"></div>
+        <div class="modal-panel modal-wide" role="dialog" aria-modal="true" tabindex="-1">
+            <div class="modal-head">
+                <h2 class="modal-title" id="event-registrations-title">Registrations</h2>
+                <button class="icon-button" type="button" data-modal-close="event-registrations-modal" aria-label="Close">
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+                </button>
+            </div>
+            <div class="table-wrap">
+                <table class="staff-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Reg #</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Phone</th>
+                            <th scope="col">Org</th>
+                            <th scope="col">Registered</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="event-registrations-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
     <div class="modal" id="staff-modal" hidden>
         <div class="modal-backdrop" data-modal-close="staff-modal"></div>
@@ -228,5 +338,6 @@
 <footer class="site-footer">
     <p>&copy; 2026 Powered by Alpha Integrated Management System.</p>
 </footer>
+<script type="module" src="<?= e(asset('js/pwa.js')) ?>"></script>
 </body>
 </html>

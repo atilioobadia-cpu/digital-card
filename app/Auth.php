@@ -114,6 +114,118 @@ final class Auth
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
     }
 
+    public static function adminEmail(): string
+    {
+        return (string) Config::get('ADMIN_EMAIL', 'atilioobadia@gmail.com');
+    }
+
+    /** @return array{ok:bool,message:string,error?:string,debug_code?:string} */
+    public static function requestOtp(): array
+    {
+        self::start();
+        $ip = self::clientIp();
+        $email = self::adminEmail();
+
+        $pdo = Database::pdo();
+
+        // Rate limit OTP requests per IP.
+        $stmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM admin_otp WHERE ip = ? AND created_at >= (NOW() - INTERVAL 15 MINUTE)'
+        );
+        $stmt->execute([$ip]);
+        if ((int) $stmt->fetchColumn() >= 4) {
+            return ['ok' => false, 'error' => 'rate_limited', 'message' => 'Too many requests. Try again later.'];
+        }
+
+        // Keep prior rows for rate-limit accounting; verification always uses the latest code.
+
+        $code = (string) random_int(100000, 999999);
+        $hash = password_hash($code, PASSWORD_DEFAULT);
+        $expires = date('Y-m-d H:i:s', time() + 300);
+
+        $stmt = $pdo->prepare(
+            'INSERT INTO admin_otp (email, code_hash, expires_at, attempts, ip, created_at)
+             VALUES (?, ?, ?, 0, ?, NOW())'
+        );
+        $stmt->execute([$email, $hash, $expires, $ip]);
+
+        $isDev = Config::get('APP_ENV') === 'development';
+        $sent = $isDev ? true : self::sendOtpEmail($email, $code);
+
+        $result = [
+            'ok' => true,
+            'message' => $isDev
+                ? 'Development mode: code auto-filled below.'
+                : ($sent ? 'Code sent. Check your email.' : 'Code generated, but email delivery may have failed.'),
+        ];
+
+        if (Config::get('APP_ENV') === 'development') {
+            $result['debug_code'] = $code;
+        }
+
+        return $result;
+    }
+
+    public static function verifyOtp(string $code): bool
+    {
+        self::start();
+        $email = self::adminEmail();
+        $code = trim($code);
+
+        if (!preg_match('/^\d{6}$/', $code)) {
+            self::recordFailure();
+            return false;
+        }
+
+        $pdo = Database::pdo();
+        $stmt = $pdo->prepare('SELECT * FROM admin_otp WHERE email = ? ORDER BY id DESC LIMIT 1');
+        $stmt->execute([$email]);
+        $row = $stmt->fetch();
+
+        if (!$row) {
+            self::recordFailure();
+            return false;
+        }
+
+        if (strtotime((string) $row['expires_at']) < time()) {
+            $pdo->prepare('DELETE FROM admin_otp WHERE id = ?')->execute([(int) $row['id']]);
+            self::recordFailure();
+            return false;
+        }
+
+        if ((int) $row['attempts'] >= 5) {
+            $pdo->prepare('DELETE FROM admin_otp WHERE id = ?')->execute([(int) $row['id']]);
+            self::recordFailure();
+            return false;
+        }
+
+        $pdo->prepare('UPDATE admin_otp SET attempts = attempts + 1 WHERE id = ?')->execute([(int) $row['id']]);
+
+        if (!password_verify($code, (string) $row['code_hash'])) {
+            self::recordFailure();
+            return false;
+        }
+
+        $pdo->prepare('DELETE FROM admin_otp WHERE email = ?')->execute([$email]);
+        self::clearFailures();
+        self::login();
+        return true;
+    }
+
+    private static function sendOtpEmail(string $email, string $code): bool
+    {
+        $subject = 'Your AATL admin login code';
+        $body = "Your one-time login code is: {$code}\n\nIt expires in 5 minutes.\n\n"
+            . "If you did not request this, you can ignore this email.\n";
+
+        $headers = "From: AATL <info@alphaassociates.co.tz>\r\n";
+        $headers .= "Reply-To: info@alphaassociates.co.tz\r\n";
+        $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
+        $headers .= "X-Mailer: PHP/" . PHP_VERSION;
+
+        return @mail($email, $subject, $body, $headers);
+    }
+
     public static function destroy(): void
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {

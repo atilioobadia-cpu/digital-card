@@ -21,8 +21,21 @@ export function clearLoginLockout() {
 /** Sign in through the real login form and wait for the admin table. */
 export async function signIn(page: Page) {
     await page.goto('/secure');
-    await page.getByLabel('Password').fill(ADMIN_PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    const html = await page.content();
+    const match = html.match(/id="admin-data">([\s\S]*?)<\/script>/);
+    const csrf = JSON.parse(match![1]).csrf as string;
+
+    const req = await page.request.post('/api/secure/otp/request', {
+        headers: { 'X-CSRF-Token': csrf },
+        data: { email: 'atilioobadia@gmail.com' },
+    });
+    const { debug_code } = await req.json();
+
+    await page.locator('#otp-field').evaluate((node) => node.removeAttribute('hidden'));
+    await page.locator('#verify-otp-button').evaluate((node) => node.removeAttribute('hidden'));
+    await page.locator('#login-code').fill(debug_code);
+
+    await page.getByRole('button', { name: 'Verify code' }).click();
     await expect(page.locator('#staff-table-body')).toBeVisible();
 }
 

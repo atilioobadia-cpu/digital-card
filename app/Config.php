@@ -108,6 +108,8 @@ final class Config
             'BASE_URL' => '',
             'COMPANY_NAME' => 'Alpha Associates Tanzania Limited',
             'COMPANY_WEBSITE' => 'alphaassociates.co.tz',
+            'ADMIN_EMAIL' => 'atilioobadia@gmail.com',
+            'APP_TIMEZONE' => 'Africa/Dar_es_Salaam',
             'DB_HOST' => '127.0.0.1',
             'DB_PORT' => '3306',
             'DB_NAME' => 'aatl_cards',
@@ -124,23 +126,22 @@ final class Config
 
     private static function validate(): void
     {
-        $admin = self::get('ADMIN_PASSWORD', '');
         $secret = self::get('SESSION_SECRET', '');
+        $adminEmail = self::get('ADMIN_EMAIL', '');
 
-        if ($admin === '' || $secret === '') {
-            throw new RuntimeException('ADMIN_PASSWORD and SESSION_SECRET must be set in .env.');
+        if ($secret === '' || $adminEmail === '') {
+            throw new RuntimeException('SESSION_SECRET and ADMIN_EMAIL must be set in .env.');
         }
 
         if (self::get('APP_ENV') === 'production') {
-            $weakPasswords = ['change-me', 'changeme', 'admin', 'admin123', 'password'];
             $weakSecrets = ['change-me', 'changeme', 'dev-secret', 'dev-secret-change-me'];
-
-            if (in_array(strtolower($admin), $weakPasswords, true) || str_starts_with($admin, 'CHANGE_ME')) {
-                throw new RuntimeException('Refusing to start: ADMIN_PASSWORD is missing or still a default value.');
-            }
 
             if (strlen($secret) < 32 || in_array($secret, $weakSecrets, true) || str_starts_with($secret, 'CHANGE_ME')) {
                 throw new RuntimeException('Refusing to start: SESSION_SECRET must be a random value of at least 32 characters.');
+            }
+
+            if (!filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
+                throw new RuntimeException('Refusing to start: ADMIN_EMAIL must be a valid email address.');
             }
         }
     }

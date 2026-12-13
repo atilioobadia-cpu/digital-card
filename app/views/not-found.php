@@ -8,5 +8,6 @@
 <footer class="site-footer">
     <p>&copy; 2026 Powered by Alpha Integrated Management System.</p>
 </footer>
+<script type="module" src="<?= e(asset('js/pwa.js')) ?>"></script>
 </body>
 </html>

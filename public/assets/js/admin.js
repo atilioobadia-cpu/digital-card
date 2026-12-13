@@ -28,12 +28,73 @@ const branchAddresses = data.branchAddresses || {};
 
 function setupLogin() {
     const form = document.getElementById('login-form');
-    const password = document.getElementById('login-password');
+    const email = document.getElementById('login-email');
+    const code = document.getElementById('login-code');
     const error = document.getElementById('login-error');
-    const submit = document.getElementById('login-submit');
-    if (!form || !password || !submit) {
+    const status = document.getElementById('login-status');
+    const requestButton = document.getElementById('request-otp-button');
+    const verifyButton = document.getElementById('verify-otp-button');
+    const otpField = document.getElementById('otp-field');
+    if (!form || !email || !requestButton) {
         return;
     }
+
+    let currentCsrf = csrf;
+
+    async function requestOtp() {
+        if (error) {
+            error.hidden = true;
+            error.textContent = '';
+        }
+        if (status) {
+            status.textContent = '';
+        }
+
+        requestButton.disabled = true;
+        const label = requestButton.textContent;
+        requestButton.textContent = 'Sending…';
+
+        try {
+            const payload = await apiFetch('/api/secure/otp/request', {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': currentCsrf },
+                body: JSON.stringify({ email: email.value }),
+            });
+
+            if (otpField) {
+                otpField.hidden = false;
+            }
+            if (verifyButton) {
+                verifyButton.hidden = false;
+            }
+            if (status) {
+                status.textContent = payload.message || 'Code sent. Check your email.';
+            }
+            if (payload.debug_code && code) {
+                code.value = payload.debug_code;
+            }
+            if (code) {
+                code.focus();
+            }
+        } catch (requestError) {
+            if (error) {
+                error.textContent = requestError.message;
+                error.hidden = false;
+            }
+            if (requestError.status === 429) {
+                requestButton.textContent = 'Try again later';
+            } else {
+                requestButton.disabled = false;
+                requestButton.textContent = label;
+            }
+            return;
+        }
+
+        requestButton.disabled = false;
+        requestButton.textContent = label;
+    }
+
+    requestButton.addEventListener('click', requestOtp);
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -42,40 +103,226 @@ function setupLogin() {
             error.textContent = '';
         }
 
-        if (!password.value) {
+        if (!code || !code.value) {
             if (error) {
-                error.textContent = 'Enter the admin password.';
+                error.textContent = 'Enter the code sent to your email.';
                 error.hidden = false;
             }
-            password.focus();
+            if (code) {
+                code.focus();
+            }
             return;
         }
 
-        submit.disabled = true;
-        const label = submit.textContent;
-        submit.textContent = 'Signing in…';
+        if (verifyButton) {
+            verifyButton.disabled = true;
+            verifyButton.textContent = 'Verifying…';
+        }
 
         try {
-            await apiFetch('/api/secure/login', {
+            const payload = await apiFetch('/api/secure/otp/verify', {
                 method: 'POST',
-                headers: { 'X-CSRF-Token': csrf },
-                body: JSON.stringify({ password: password.value }),
+                headers: { 'X-CSRF-Token': currentCsrf },
+                body: JSON.stringify({ code: code.value }),
             });
+            currentCsrf = payload.csrf || currentCsrf;
             window.location.reload();
         } catch (requestError) {
             if (error) {
                 error.textContent = requestError.message;
                 error.hidden = false;
             }
-            if (requestError.status === 429) {
-                submit.textContent = 'Try again later';
-            } else {
-                submit.disabled = false;
-                submit.textContent = label;
-                password.select();
+            if (verifyButton) {
+                verifyButton.disabled = false;
+                verifyButton.textContent = 'Verify code';
+            }
+            if (code) {
+                code.select();
             }
         }
     });
+}
+
+/* -------------------------------------------------------------------------
+   Events
+   ------------------------------------------------------------------------- */
+
+let editingEventId = null;
+
+async function loadEvents() {
+    const tbody = document.getElementById('events-table-body');
+    const status = document.getElementById('event-status');
+    if (!tbody) return;
+    try {
+        const payload = await adminFetch('/api/secure/events');
+        const events = payload.events || [];
+        tbody.innerHTML = '';
+        if (events.length === 0) {
+            const row = document.createElement('tr');
+            const cell = document.createElement('td');
+            cell.colSpan = 6;
+            cell.className = 'table-empty';
+            cell.textContent = 'No events yet.';
+            row.append(cell);
+            tbody.append(row);
+            return;
+        }
+        events.forEach((event) => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td class="cell-name">${escapeHtml(event.name)}</td>
+                <td>${escapeHtml(event.start_date)} to ${escapeHtml(event.end_date)}</td>
+                <td>${escapeHtml(event.venue || '—')}</td>
+                <td><span class="status-badge ${event.status === 'published' ? 'status-active' : 'status-inactive'}">${escapeHtml(event.status)}</span></td>
+                <td>${event.registration_count ?? 0} / ${event.attendance_count ?? 0}</td>
+                <td class="cell-actions"></td>
+            `;
+            const actions = row.querySelector('.cell-actions');
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'row-action';
+            editBtn.textContent = 'Edit';
+            editBtn.addEventListener('click', () => openEventModal(event));
+            actions.append(editBtn);
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'row-action';
+            toggleBtn.textContent = event.status === 'published' ? 'Unpublish' : 'Publish';
+            toggleBtn.addEventListener('click', () => toggleEvent(event.id));
+            actions.append(toggleBtn);
+
+            const regsBtn = document.createElement('button');
+            regsBtn.type = 'button';
+            regsBtn.className = 'row-action';
+            regsBtn.textContent = 'Registrations';
+            regsBtn.addEventListener('click', () => viewRegistrations(event.id, event.name));
+            actions.append(regsBtn);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'row-action row-action-danger';
+            delBtn.textContent = 'Delete';
+            delBtn.addEventListener('click', () => deleteEvent(event.id));
+            actions.append(delBtn);
+
+            tbody.append(row);
+        });
+        if (status) status.textContent = `${events.length} event(s).`;
+    } catch (error) {
+        handleRequestError(error);
+    }
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function openEventModal(event = null) {
+    const modal = document.getElementById('event-modal');
+    const title = document.getElementById('event-modal-title');
+    const form = document.getElementById('event-form');
+    if (!modal || !form) return;
+    clearFieldErrors(form);
+    editingEventId = event ? event.id : null;
+    if (title) title.textContent = event ? 'Edit Event' : 'Add Event';
+    (document.getElementById('event-id')).value = event ? String(event.id) : '';
+    (document.getElementById('event-name')).value = event ? event.name : '';
+    (document.getElementById('event-status-select')).value = event ? event.status : 'draft';
+    (document.getElementById('event-start')).value = event ? event.start_date : '';
+    (document.getElementById('event-end')).value = event ? event.end_date : '';
+    (document.getElementById('event-venue')).value = event ? (event.venue || '') : '';
+    (document.getElementById('event-description')).value = event ? (event.description || '') : '';
+    openModal('event-modal');
+}
+
+async function saveEvent() {
+    const form = document.getElementById('event-form');
+    if (!form) return;
+    clearFieldErrors(form);
+    const id = (document.getElementById('event-id')).value;
+    const payload = {
+        name: (document.getElementById('event-name')).value.trim(),
+        status: (document.getElementById('event-status-select')).value,
+        start_date: (document.getElementById('event-start')).value,
+        end_date: (document.getElementById('event-end')).value,
+        venue: (document.getElementById('event-venue')).value.trim(),
+        description: (document.getElementById('event-description')).value.trim(),
+    };
+    const path = id ? `/api/secure/events/${id}` : '/api/secure/events';
+    try {
+        await adminFetch(path, { method: 'POST', body: JSON.stringify(payload) });
+        closeModal('event-modal');
+        showToast(id ? 'Event updated.' : 'Event created.');
+        await loadEvents();
+    } catch (error) {
+        handleRequestError(error);
+    }
+}
+
+async function toggleEvent(id) {
+    try {
+        await adminFetch(`/api/secure/events/${id}/toggle`, { method: 'POST' });
+        showToast('Event status updated.');
+        await loadEvents();
+    } catch (error) {
+        handleRequestError(error);
+    }
+}
+
+async function deleteEvent(id) {
+    if (!confirm('Delete this event and all its registrations?')) return;
+    try {
+        await adminFetch(`/api/secure/events/${id}/delete`, { method: 'POST' });
+        showToast('Event deleted.');
+        await loadEvents();
+    } catch (error) {
+        handleRequestError(error);
+    }
+}
+
+async function viewRegistrations(id, name) {
+    const title = document.getElementById('event-registrations-title');
+    const tbody = document.getElementById('event-registrations-body');
+    if (title) title.textContent = `Registrations — ${name}`;
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Loading…</td></tr>';
+    openModal('event-registrations-modal');
+    try {
+        const payload = await adminFetch(`/api/secure/events/${id}/registrations`);
+        const rows = payload.registrations || [];
+        if (tbody) {
+            tbody.innerHTML = '';
+            if (rows.length === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 7;
+                td.className = 'table-empty';
+                td.textContent = 'No registrations yet.';
+                tr.append(td);
+                tbody.append(tr);
+            } else {
+                rows.forEach((r) => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${escapeHtml(r.registration_number)}</td>
+                        <td class="cell-name">${escapeHtml(r.full_name)}</td>
+                        <td>${escapeHtml(r.email)}</td>
+                        <td>${escapeHtml(r.phone)}</td>
+                        <td>${escapeHtml(r.organization || '—')}</td>
+                        <td>${escapeHtml(r.registration_date)}</td>
+                        <td><span class="status-badge status-active">${escapeHtml(r.attendance_status)}</span></td>
+                    `;
+                    tbody.append(tr);
+                });
+            }
+        }
+    } catch (error) {
+        handleRequestError(error);
+    }
 }
 
 /* -------------------------------------------------------------------------
@@ -704,6 +951,10 @@ function setupAdmin() {
     window.addEventListener('beforeunload', revokePhotoPreview);
 
     loadStaff();
+    loadEvents();
+
+    document.getElementById('add-event-button')?.addEventListener('click', () => openEventModal());
+    document.getElementById('event-save-button')?.addEventListener('click', saveEvent);
 }
 
 if (data.authenticated) {

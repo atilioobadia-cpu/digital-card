@@ -16,4 +16,6 @@ require dirname(__DIR__) . '/app/bootstrap.php';
 
 $pdo = Database::pdo();
 $removed = $pdo->exec('DELETE FROM login_failures');
+$otpRemoved = $pdo->exec('DELETE FROM admin_otp');
 fwrite(STDOUT, 'Cleared sign-in failures: ' . (int) $removed . PHP_EOL);
+fwrite(STDOUT, 'Cleared OTP codes: ' . (int) $otpRemoved . PHP_EOL);

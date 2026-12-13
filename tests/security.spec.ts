@@ -25,15 +25,15 @@ test.describe('security boundaries', () => {
 
         await csrfFor(request);
 
-        const noToken = await request.post('/api/secure/login', {
-            data: { password: 'anything' },
+        const noToken = await request.post('/api/secure/otp/request', {
+            data: { email: 'atilioobadia@gmail.com' },
         });
         expect(noToken.status()).toBe(403);
         expect((await noToken.json()).error).toBe('csrf_failed');
 
-        const wrongToken = await request.post('/api/secure/login', {
+        const wrongToken = await request.post('/api/secure/otp/request', {
             headers: { 'X-CSRF-Token': 'not-the-token' },
-            data: { password: 'anything' },
+            data: { email: 'atilioobadia@gmail.com' },
         });
         expect(wrongToken.status()).toBe(403);
     });
@@ -43,9 +43,16 @@ test.describe('security boundaries', () => {
     }) => {
         const { csrf, cookie: beforeCookie } = await csrfFor(request);
 
-        const login = await request.post('/api/secure/login', {
+        const otpRequest = await request.post('/api/secure/otp/request', {
             headers: { 'X-CSRF-Token': csrf },
-            data: { password: process.env.AATL_ADMIN_PASSWORD ?? 'AatlDemo2026!' },
+            data: { email: 'atilioobadia@gmail.com' },
+        });
+        expect(otpRequest.status()).toBe(200);
+        const { debug_code } = await otpRequest.json();
+
+        const login = await request.post('/api/secure/otp/verify', {
+            headers: { 'X-CSRF-Token': csrf },
+            data: { code: debug_code },
         });
         expect(login.status()).toBe(200);
 

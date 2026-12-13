@@ -27,7 +27,27 @@ if (
 $public = new PublicController();
 
 if ($method === 'GET' && ($path === '/' || $path === '/index.php')) {
-    $public->home();
+    $public->landing();
+    return;
+}
+
+if ($method === 'GET' && ($path === '/cards' || $path === '/cards/index.php')) {
+    $public->cards();
+    return;
+}
+
+if ($method === 'GET' && $path === '/events') {
+    $public->events();
+    return;
+}
+
+if ($method === 'GET' && preg_match('#^/events/([a-z0-9][a-z0-9-]{0,159})$#', $path, $matches) === 1) {
+    $public->event($matches[1]);
+    return;
+}
+
+if ($method === 'POST' && preg_match('#^/events/([a-z0-9][a-z0-9-]{0,159})/register$#', $path, $matches) === 1) {
+    $public->registerEvent($matches[1]);
     return;
 }
 
@@ -43,6 +63,7 @@ if ($method === 'GET' && ($path === '/secure' || $path === '/secure/index.php'))
         'baseUrl' => Http::baseUrl(),
         'branches' => Config::branches(),
         'branchAddresses' => Config::branchAddresses(),
+        'adminEmail' => (string) Config::get('ADMIN_EMAIL', 'atilioobadia@gmail.com'),
     ]));
     return;
 }
@@ -84,8 +105,12 @@ if (str_starts_with($path, '/api/secure/')) {
         $admin->session();
         return;
     }
-    if ($path === '/api/secure/login' && $method === 'POST') {
-        $admin->login();
+    if ($path === '/api/secure/otp/request' && $method === 'POST') {
+        $admin->requestOtp();
+        return;
+    }
+    if ($path === '/api/secure/otp/verify' && $method === 'POST') {
+        $admin->verifyOtp();
         return;
     }
     if ($path === '/api/secure/logout' && $method === 'POST') {
@@ -118,6 +143,35 @@ if (str_starts_with($path, '/api/secure/')) {
     }
     if ($path === '/api/secure/import/commit' && $method === 'POST') {
         $admin->importCommit();
+        return;
+    }
+
+    if ($path === '/api/secure/events' && $method === 'GET') {
+        $admin->listEvents();
+        return;
+    }
+    if ($path === '/api/secure/events' && $method === 'POST') {
+        $admin->createEvent();
+        return;
+    }
+    if (preg_match('#^/api/secure/events/(\\d+)$#', $path, $matches) === 1 && $method === 'POST') {
+        $admin->updateEvent((int) $matches[1]);
+        return;
+    }
+    if (preg_match('#^/api/secure/events/(\\d+)/toggle$#', $path, $matches) === 1 && $method === 'POST') {
+        $admin->toggleEvent((int) $matches[1]);
+        return;
+    }
+    if (preg_match('#^/api/secure/events/(\\d+)/delete$#', $path, $matches) === 1 && $method === 'POST') {
+        $admin->deleteEvent((int) $matches[1]);
+        return;
+    }
+    if (preg_match('#^/api/secure/events/(\\d+)/registrations$#', $path, $matches) === 1 && $method === 'GET') {
+        $admin->eventRegistrations((int) $matches[1]);
+        return;
+    }
+    if ($path === '/api/secure/events/stats' && $method === 'GET') {
+        $admin->eventStats();
         return;
     }
 

@@ -169,6 +169,91 @@ final class Validator
         return in_array(strtolower((string) $value), ['1', 'true', 'yes', 'on'], true);
     }
 
+    /** @param array<string,mixed> $input
+     *  @return array{data:array<string,mixed>,errors:array<string,string>} */
+    public static function event(array $input): array
+    {
+        $errors = [];
+        $name = self::cleanLine((string) ($input['name'] ?? ''), 160);
+        if ($name === '') {
+            $errors['name'] = 'Event name is required.';
+        }
+
+        $description = trim((string) ($input['description'] ?? ''));
+        if (function_exists('mb_substr')) {
+            $description = mb_substr($description, 0, 2000, 'UTF-8');
+        } else {
+            $description = substr($description, 0, 2000);
+        }
+
+        $start = trim((string) ($input['start_date'] ?? ''));
+        $end = trim((string) ($input['end_date'] ?? ''));
+        if ($start === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)) {
+            $errors['start_date'] = 'Start date is required.';
+        }
+        if ($end === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) {
+            $errors['end_date'] = 'End date is required.';
+        }
+        if ($start !== '' && $end !== '' && $start > $end) {
+            $errors['end_date'] = 'End date must be on or after the start date.';
+        }
+
+        $venue = self::cleanLine((string) ($input['venue'] ?? ''), 255);
+
+        $status = (string) ($input['status'] ?? 'draft');
+        if (!in_array($status, ['draft', 'published'], true)) {
+            $status = 'draft';
+        }
+
+        return [
+            'data' => [
+                'name' => $name,
+                'description' => $description,
+                'start_date' => $start,
+                'end_date' => $end,
+                'venue' => $venue,
+                'status' => $status,
+            ],
+            'errors' => $errors,
+        ];
+    }
+
+    /** @param array<string,mixed> $input
+     *  @return array{data:array<string,mixed>,errors:array<string,string>} */
+    public static function registration(array $input): array
+    {
+        $errors = [];
+        $name = self::cleanLine((string) ($input['full_name'] ?? ''), 160);
+        if ($name === '') {
+            $errors['full_name'] = 'Full name is required.';
+        }
+
+        $email = trim((string) ($input['email'] ?? ''));
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false || strlen($email) > 190) {
+            $errors['email'] = 'A valid email address is required.';
+        }
+
+        $phoneRaw = trim((string) ($input['phone'] ?? ''));
+        $phone = self::normalizePhone($phoneRaw);
+        if ($phoneRaw === '') {
+            $errors['phone'] = 'Phone number is required.';
+        } elseif ($phone === null) {
+            $errors['phone'] = 'Enter a valid phone number.';
+        }
+
+        $organization = self::cleanLine((string) ($input['organization'] ?? ''), 160);
+
+        return [
+            'data' => [
+                'full_name' => $name,
+                'email' => $email,
+                'phone' => $phone ?? '',
+                'organization' => $organization,
+            ],
+            'errors' => $errors,
+        ];
+    }
+
     public static function slugify(string $name): string
     {
         $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name);

@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import {
-    ADMIN_PASSWORD,
     clearLoginLockout,
     signIn,
     tinyPng,
@@ -12,15 +11,28 @@ test.describe('staff admin', () => {
     test.beforeAll(() => clearLoginLockout());
     test.afterAll(() => clearLoginLockout());
 
-    test('login rejects a wrong password, then signs in and out', async ({ page }) => {
+    test('login rejects a wrong code, then signs in and out', async ({ page }) => {
         await page.goto('/secure');
+        const html = await page.content();
+        const match = html.match(/id="admin-data">([\s\S]*?)<\/script>/);
+        const csrf = JSON.parse(match![1]).csrf as string;
 
-        await page.getByLabel('Password').fill('definitely-wrong');
-        await page.getByRole('button', { name: 'Sign in' }).click();
+        const req = await page.request.post('/api/secure/otp/request', {
+            headers: { 'X-CSRF-Token': csrf },
+            data: { email: 'atilioobadia@gmail.com' },
+        });
+        const { debug_code } = await req.json();
+
+        await page.locator('#otp-field').evaluate((node) => node.removeAttribute('hidden'));
+        await page.locator('#verify-otp-button').evaluate((node) => node.removeAttribute('hidden'));
+        await page.locator('#login-code').fill('000000');
+        await page.getByRole('button', { name: 'Verify code' }).click();
         await expect(page.locator('#login-error')).toContainText('not correct');
 
-        await page.getByLabel('Password').fill(ADMIN_PASSWORD);
-        await page.getByRole('button', { name: 'Sign in' }).click();
+        await page.locator('#otp-field').evaluate((node) => node.removeAttribute('hidden'));
+        await page.locator('#verify-otp-button').evaluate((node) => node.removeAttribute('hidden'));
+        await page.locator('#login-code').fill(debug_code);
+        await page.getByRole('button', { name: 'Verify code' }).click();
         await expect(page.locator('#staff-table-body')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Add Staff' })).toBeVisible();
 

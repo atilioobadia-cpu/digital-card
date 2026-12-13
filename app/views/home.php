@@ -2,7 +2,7 @@
 <main class="page page-home">
     <header class="hero">
         <img class="brand-logo" src="<?= e(asset('logo.png')) ?>" alt="Alpha Associates Tanzania Limited" width="148" height="28">
-        <h1 class="page-title">Staff Directory</h1>
+        <h1 class="page-title">Business Cards</h1>
         <p class="page-sub">Search for a team member to view their digital business card.</p>
     </header>
 

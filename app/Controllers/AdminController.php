@@ -6,6 +6,7 @@ namespace Aatl\Controllers;
 use Aatl\Auth;
 use Aatl\Config;
 use Aatl\CsvImporter;
+use Aatl\EventRepository;
 use Aatl\Http;
 use Aatl\PhotoService;
 use Aatl\StaffRepository;
@@ -19,7 +20,37 @@ final class AdminController
         Auth::start();
     }
 
-    public function login(): void
+    public function requestOtp(): void
+    {
+        Auth::requireCsrf();
+
+        $ip = Auth::clientIp();
+        $failures = Auth::failureCount();
+        if ($failures >= 5) {
+            header('Retry-After: 900');
+            Http::json([
+                'error' => 'rate_limited',
+                'message' => 'Too many sign-in attempts. Please wait 15 minutes and try again.',
+            ], 429);
+            return;
+        }
+
+        $result = Auth::requestOtp();
+
+        if (!($result['ok'] ?? false)) {
+            if (($result['error'] ?? '') === 'rate_limited') {
+                header('Retry-After: 900');
+                Http::json($result, 429);
+                return;
+            }
+            Http::json($result, 400);
+            return;
+        }
+
+        Http::json($result);
+    }
+
+    public function verifyOtp(): void
     {
         Auth::requireCsrf();
 
@@ -33,18 +64,15 @@ final class AdminController
         }
 
         $body = Http::requestBody();
-        $password = (string) ($body['password'] ?? '');
+        $code = (string) ($body['code'] ?? '');
 
-        if (Auth::verifyPassword($password)) {
+        if (Auth::verifyOtp($code)) {
             Auth::clearFailures();
-            Auth::login();
             Http::json(['authenticated' => true, 'csrf' => Auth::csrfToken()]);
             return;
         }
 
-        Auth::recordFailure();
         $failures = Auth::failureCount();
-
         if ($failures >= 5) {
             header('Retry-After: 900');
             Http::json([
@@ -55,8 +83,8 @@ final class AdminController
         }
 
         Http::json([
-            'error' => 'invalid_password',
-            'message' => 'That password is not correct.',
+            'error' => 'invalid_code',
+            'message' => 'That code is not correct or has expired.',
             'remaining' => max(0, 5 - $failures),
         ], 401);
     }
@@ -253,5 +281,105 @@ final class AdminController
             'message' => 'Please correct the highlighted fields.',
             'errors' => $errors,
         ], 422);
+    }
+
+    public function listEvents(): void
+    {
+        Auth::requireLogin();
+        $events = EventRepository::all();
+        foreach ($events as &$e) {
+            $e['registration_count'] = EventRepository::registrationCount((int) $e['id']);
+            $e['attendance_count'] = EventRepository::attendanceCount((int) $e['id']);
+        }
+        unset($e);
+        Http::json(['events' => $events]);
+    }
+
+    public function createEvent(): void
+    {
+        Auth::requireLogin();
+        Auth::requireCsrf();
+        $input = Http::requestBody();
+        $result = Validator::event($input);
+        if ($result['errors'] !== []) {
+            $this->validationError($result['errors']);
+            return;
+        }
+        $event = EventRepository::create($result['data']);
+        Http::json(['event' => $event], 201);
+    }
+
+    public function updateEvent(int $id): void
+    {
+        Auth::requireLogin();
+        Auth::requireCsrf();
+        $existing = EventRepository::findById($id);
+        if ($existing === null) {
+            Http::json(['error' => 'not_found', 'message' => 'Event not found.'], 404);
+            return;
+        }
+        $input = Http::requestBody();
+        $result = Validator::event($input);
+        if ($result['errors'] !== []) {
+            $this->validationError($result['errors']);
+            return;
+        }
+        $event = EventRepository::update($id, $result['data']);
+        Http::json(['event' => $event]);
+    }
+
+    public function toggleEvent(int $id): void
+    {
+        Auth::requireLogin();
+        Auth::requireCsrf();
+        $existing = EventRepository::findById($id);
+        if ($existing === null) {
+            Http::json(['error' => 'not_found', 'message' => 'Event not found.'], 404);
+            return;
+        }
+        $newStatus = ($existing['status'] === 'published') ? 'draft' : 'published';
+        $event = EventRepository::update($id, [
+            'name' => $existing['name'],
+            'description' => $existing['description'],
+            'start_date' => $existing['start_date'],
+            'end_date' => $existing['end_date'],
+            'venue' => $existing['venue'],
+            'status' => $newStatus,
+        ]);
+        Http::json(['event' => $event]);
+    }
+
+    public function deleteEvent(int $id): void
+    {
+        Auth::requireLogin();
+        Auth::requireCsrf();
+        if (!EventRepository::delete($id)) {
+            Http::json(['error' => 'not_found', 'message' => 'Event not found.'], 404);
+            return;
+        }
+        Http::json(['ok' => true]);
+    }
+
+    public function eventRegistrations(int $id): void
+    {
+        Auth::requireLogin();
+        $event = EventRepository::findById($id);
+        if ($event === null) {
+            Http::json(['error' => 'not_found', 'message' => 'Event not found.'], 404);
+            return;
+        }
+        $rows = EventRepository::registrations($id);
+        Http::json(['event' => $event, 'registrations' => $rows]);
+    }
+
+    public function eventStats(): void
+    {
+        Auth::requireLogin();
+        Http::json([
+            'published_events' => EventRepository::totalPublishedEvents(),
+            'active_events' => EventRepository::totalActiveEvents(),
+            'total_registrations' => EventRepository::totalRegistrations(),
+            'total_attendees' => EventRepository::totalAttendees(),
+        ]);
     }
 }
