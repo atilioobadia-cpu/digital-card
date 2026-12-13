@@ -344,8 +344,7 @@ a {
 
 .card-photo {
     width: clamp(88px, 24vw, 112px);
-    height: auto;
-    aspect-ratio: 1;
+    height: clamp(88px, 24vw, 112px);
     border-radius: 50%;
     border: 3px solid var(--white);
     object-fit: cover;
@@ -356,8 +355,7 @@ a {
     display: grid;
     place-items: center;
     width: clamp(88px, 24vw, 112px);
-    height: auto;
-    aspect-ratio: 1;
+    height: clamp(88px, 24vw, 112px);
     border-radius: 50%;
     border: 3px solid var(--white);
     background: var(--green-500);

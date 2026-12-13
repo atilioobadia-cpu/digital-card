@@ -1,6 +1,6 @@
 /* AATL service worker: offline support for visited cards and static assets. */
 
-const VERSION = 'aatl-v2';
+const VERSION = 'aatl-v3';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const MAX_PAGES = 40;
