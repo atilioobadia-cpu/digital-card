@@ -1,6 +1,6 @@
 /* AATL service worker: offline support for visited cards and static assets. */
 
-const VERSION = 'aatl-v3';
+const VERSION = 'aatl-v4';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const MAX_PAGES = 40;
@@ -80,13 +80,8 @@ async function networkFirstPage(request) {
     }
 }
 
-async function cacheFirst(request) {
+async function networkFirstStatic(request) {
     const cache = await caches.open(STATIC_CACHE);
-    const cached = await cache.match(request);
-    if (cached) {
-        return cached;
-    }
-
     try {
         const response = await fetch(request);
         if (response && response.ok) {
@@ -94,6 +89,10 @@ async function cacheFirst(request) {
         }
         return response;
     } catch {
+        const cached = await cache.match(request);
+        if (cached) {
+            return cached;
+        }
         return Response.error();
     }
 }
@@ -167,5 +166,5 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    event.respondWith(cacheFirst(request));
+    event.respondWith(networkFirstStatic(request));
 });
