@@ -29,16 +29,8 @@ test.describe('business card output', () => {
         expect(payload).toBe(`${BASE_URL}/c/${DEMO_ABEL}`);
     });
 
-    test('save contact and QR links download the expected files', async ({ page }) => {
+    test('QR code link downloads the expected file', async ({ page }) => {
         await page.goto(`/c/${DEMO_ABEL}`);
-
-        const [vcard] = await Promise.all([
-            page.waitForEvent('download'),
-            page.getByRole('link', { name: /Save contact/ }).click(),
-        ]);
-        expect(vcard.suggestedFilename()).toBe(`${DEMO_ABEL}.vcf`);
-        const vcardPath = await vcard.path();
-        expect(fs.readFileSync(vcardPath!, 'utf8')).toContain('FN:Demo Abel Mwakalinga');
 
         const [qr] = await Promise.all([
             page.waitForEvent('download'),

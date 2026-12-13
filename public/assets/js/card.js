@@ -294,12 +294,14 @@ export function renderCard(container, staff, options = {}) {
         h(
             'div',
             { class: 'btn-row' },
-            h(
-                'a',
-                { class: 'btn btn-primary', href: vcardUrl, download: '' },
-                icon('download'),
-                'Save contact'
-            ),
+            staff.phone
+                ? h(
+                      'a',
+                      { class: 'btn btn-primary', href: `tel:${staff.phone.replace(/\\s+/g, '')}` },
+                      icon('phone'),
+                      'Call'
+                  )
+                : null,
             shareButton
         ),
         qrSection,

@@ -76,12 +76,12 @@ test.describe('public directory', () => {
 
         await expect(page.getByRole('heading', { name: 'Demo Abel Mwakalinga' })).toBeVisible();
         await expect(page.getByText('Senior Accountant')).toBeVisible();
-        await expect(page.getByRole('link', { name: /Save contact/ })).toHaveAttribute(
+        await expect(page.getByRole('link', { name: /Call/ })).toHaveAttribute(
             'href',
-            `/api/vcard/${DEMO_ABEL}`
+            'tel:+255712000111'
         );
 
-        const tel = page.locator('a[href^="tel:"]');
+        const tel = page.locator('a[href^="tel:"]').first();
         await expect(tel).toHaveAttribute('href', 'tel:+255712000111');
 
         const whatsapp = page.locator('a[href^="https://wa.me/"]');
