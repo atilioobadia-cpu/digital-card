@@ -1,0 +1,5 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/alphwgzl/digital-card
+    - /bin/echo "Deployment complete: $DEPLOYPATH"
